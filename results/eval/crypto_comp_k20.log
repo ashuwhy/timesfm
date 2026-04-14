@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/Users/chimankarparag/Desktop/timesfm/benchmark/crypto_comparison.py", line 28, in <module>
+    import pandas as pd
+  File "/opt/anaconda3/lib/python3.12/site-packages/pandas/__init__.py", line 26, in <module>
+    from pandas.compat import (
+  File "/opt/anaconda3/lib/python3.12/site-packages/pandas/compat/__init__.py", line 27, in <module>
+    from pandas.compat.pyarrow import (
+  File "/opt/anaconda3/lib/python3.12/site-packages/pandas/compat/pyarrow.py", line 8, in <module>
+    import pyarrow as pa
+  File "/opt/anaconda3/lib/python3.12/site-packages/pyarrow/__init__.py", line 59, in <module>
+    from pyarrow.lib import (BuildInfo, CppBuildInfo, RuntimeInfo, set_timezone_db_path,
+  File "pyarrow/scalar.pxi", line 1009, in init pyarrow.lib
+  File "<frozen abc>", line 105, in __new__
+KeyboardInterrupt

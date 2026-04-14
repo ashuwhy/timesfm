@@ -1,0 +1,13 @@
+Device: cpu
+Loading TimesFM-ICF (from base TimesFM 2.5 checkpoint)...
+Downloaded.
+  Downloading https://raw.githubusercontent.com/zhouhaoyi/ETDataset/main/ETT-small/ETTh1.csv → datasets/ETT-small/ETTh1.csv
+
+════════════════════════════════════════════════════════════
+Dataset: etth1 (datasets/ETT-small/ETTh1.csv)
+
+  pred_len=96, context_len=512, K=20, T=608
+  Number of windows: 100
+  etth1_h96:   0%|          | 0/4 [00:00<?, ?it/s]  etth1_h96:  25%|██▌       | 1/4 [32:20<1:37:02, 1940.91s/it]  etth1_h96:  50%|█████     | 2/4 [46:12<42:57, 1288.52s/it]    etth1_h96:  75%|███████▌  | 3/4 [1:09:49<22:26, 1346.87s/it]  etth1_h96: 100%|██████████| 4/4 [1:29:14<00:00, 1275.24s/it]                                                                  MSE=0.742029  MAE=0.598923  SMAPE=0.941184  WAPE=0.701608  Time=5354.60s
+
+Results saved to results/icf_kbenchmark/ett/results.json

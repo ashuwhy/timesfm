@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/chimankarparag/Desktop/timesfm/benchmark/run_icf_monash.py", line 26, in <module>
+    import torch
+  File "/opt/anaconda3/lib/python3.12/site-packages/torch/__init__.py", line 367, in <module>
+    from torch._C import *  # noqa: F403
+    ^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 463, in _lock_unlock_module
+KeyboardInterrupt

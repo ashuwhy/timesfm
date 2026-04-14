@@ -16,11 +16,11 @@ import pandas as pd
 import torch
 import torch.nn.functional as F
 import yfinance as yf
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, ConcatDataset
 
 import timesfm
 from timesfm.timesfm_2p5 import timesfm_2p5_base
-from timesfm.timesfm_icf import ICFConfig, TimesFM_ICF_torch, _left_pad_to_multiple
+from timesfm.timesfm_icf import ICFConfig, TimesFM_ICF_torch, _left_pad_to_multiple, _patchify, _compute_revin_running_stats
 
 
 def _to_1d_np(x: Sequence[float] | np.ndarray) -> np.ndarray:
@@ -187,6 +187,29 @@ def collate_icf(batch):
         ex_lists.append([batch[i][2][j] for j in range(k)])
     return ctx, fut, ex_lists
 
+def get_target_last_sigma(icf_model: TimesFM_ICF_torch, target_inputs: list[np.ndarray]) -> torch.Tensor:
+    fc = icf_model.forecast_config
+    tgt_vals = []
+    tgt_masks = []
+    for arr in target_inputs:
+        v = timesfm_2p5_base.linear_interpolation(timesfm_2p5_base.strip_leading_nans(_to_1d_np(arr)))
+        if len(v) >= fc.max_context:
+            v = v[-fc.max_context :]
+            m = np.zeros_like(v, dtype=bool)
+        else:
+            m = np.array([True] * (fc.max_context - len(v)) + [False] * len(v))
+            v = np.pad(v, (fc.max_context - len(v), 0), constant_values=0.0)
+        tgt_vals.append(v)
+        tgt_masks.append(m)
+    device = icf_model.model.sep_token.device
+    tgt_t = torch.from_numpy(np.stack(tgt_vals)).to(torch.float32).to(device)
+    tgt_m = torch.from_numpy(np.stack(tgt_masks)).to(torch.bool).to(device)
+    tgt_t2, tgt_m2 = _left_pad_to_multiple(tgt_t, tgt_m, icf_model.model.p)
+    target_patched_inp, target_patched_m = _patchify(tgt_t2, tgt_m2, icf_model.model.p)
+    _, _, _, _, tgt_last_sigma = _compute_revin_running_stats(target_patched_inp, target_patched_m)
+    return torch.clamp(tgt_last_sigma, min=1e-8)
+
+
 
 def train_one_epoch(
     icf: TimesFM_ICF_torch,
@@ -203,9 +226,10 @@ def train_one_epoch(
         ctx_b = ctx_b.to(device)
         fut_b = fut_b.to(device)
         batch_targets = [ctx_b[i].detach().cpu().numpy() for i in range(ctx_b.shape[0])]
+        tgt_last_sigma = get_target_last_sigma(icf, batch_targets).unsqueeze(1)
         pred = icf_decode_batch(icf, horizon, ex_lists, batch_targets)
         target = fut_b[:, :horizon].float()
-        loss = F.l1_loss(pred, target)
+        loss = (torch.abs(pred - target) / tgt_last_sigma).mean()
         (loss / grad_accum).backward()
         total += float(loss.item())
         n_batches += 1
@@ -224,9 +248,10 @@ def validate(icf: TimesFM_ICF_torch, loader: DataLoader, horizon: int, device: t
             ctx_b = ctx_b.to(device)
             fut_b = fut_b.to(device)
             batch_targets = [ctx_b[i].detach().cpu().numpy() for i in range(ctx_b.shape[0])]
+            tgt_last_sigma = get_target_last_sigma(icf, batch_targets).unsqueeze(1)
             pred = icf_decode_batch(icf, horizon, ex_lists, batch_targets)
             target = fut_b[:, :horizon].float()
-            loss = F.l1_loss(pred, target)
+            loss = (torch.abs(pred - target) / tgt_last_sigma).mean()
             total += float(loss.item())
             n_batches += 1
     return total / max(n_batches, 1)
@@ -242,7 +267,7 @@ def fetch_prices(ticker: str, interval: str) -> np.ndarray:
 
 def main():
     parser = argparse.ArgumentParser(description="ICF continued pretraining on crypto")
-    parser.add_argument("--ticker", type=str, default="BTC-USD")
+    parser.add_argument("--tickers", type=str, nargs="+", default=["BTC-USD"], help="List of tickers")
     parser.add_argument("--interval", type=str, default="1d", choices=["1h", "1d"])
     parser.add_argument("--context_len", type=int, default=512)
     parser.add_argument("--pred_len", type=int, default=30)
@@ -256,9 +281,11 @@ def main():
     parser.add_argument("--test_fraction", type=float, default=0.2)
     parser.add_argument("--results_dir", type=str, default="results/icf_trained")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--use_nope", action="store_true", default=False,
-                        help="Disable RoPE during training (train in NoPE mode)")
+    parser.add_argument("--use_rope", action="store_true", default=False,
+                        help="Enable RoPE during training (train in RoPE mode instead of NoPE default)")
     args = parser.parse_args()
+    
+    args.use_nope = not args.use_rope
 
     if torch.cuda.is_available():
         device = torch.device("cuda")
@@ -268,16 +295,28 @@ def main():
         device = torch.device("cpu")
     print(f"Device: {device}")
 
-    prices = fetch_prices(args.ticker, args.interval)
-    n = len(prices)
-    test_size = int(n * args.test_fraction)
-    val_size = int(n * 0.15)
-    train_size = n - test_size - val_size
-    train_prices = prices[:train_size]
-    val_start = max(0, train_size - args.context_len)
-    val_prices = prices[val_start : train_size + val_size]
+    prices_dict = {}
+    for t in args.tickers:
+        prices_dict[t] = fetch_prices(t, args.interval)
 
-    print(f"Train {len(train_prices):,}  Val {len(val_prices):,}  Test reserved {test_size:,}")
+    train_datasets = []
+    val_datasets = []
+    
+    for ticker, prices in prices_dict.items():
+        n = len(prices)
+        test_size = int(n * args.test_fraction)
+        val_size = int(n * 0.15)
+        train_size = n - test_size - val_size
+        train_prices = prices[:train_size]
+        val_start = max(0, train_size - args.context_len)
+        val_prices = prices[val_start : train_size + val_size]
+        
+        tds = ICFCryptoDataset(train_prices, args.context_len, args.pred_len, args.k_examples, args.stride, args.seed, pool_prices=train_prices)
+        vds = ICFCryptoDataset(val_prices, args.context_len, args.pred_len, args.k_examples, args.stride, args.seed + 1, pool_prices=train_prices, window_global_offset=val_start)
+        
+        if len(tds) > 0:
+            train_datasets.append(tds)
+            val_datasets.append(vds)
 
     icf = TimesFM_ICF_torch.from_pretrained_base("google/timesfm-2.5-200m-pytorch")
     icf.model.to(device)
@@ -300,23 +339,12 @@ def main():
     mode_tag = "nope" if args.use_nope else "rope"
     print(f"Positional encoding during training: {'NoPE (disabled)' if args.use_nope else 'RoPE (enabled)'}")
 
-    train_ds = ICFCryptoDataset(
-        train_prices, args.context_len, args.pred_len, args.k_examples, args.stride, args.seed
-    )
-    # Val windows on held-out slice; example pool from train-only (no leakage, enough segments before each window).
-    val_ds = ICFCryptoDataset(
-        val_prices,
-        args.context_len,
-        args.pred_len,
-        args.k_examples,
-        args.stride,
-        args.seed + 1,
-        pool_prices=train_prices,
-        window_global_offset=val_start,
-    )
-    print(f"Train windows: {len(train_ds):,}  Val windows: {len(val_ds):,}")
-    if len(train_ds) == 0:
+    if not train_datasets:
         raise SystemExit("No training windows — increase data or reduce constraints.")
+    
+    train_ds = ConcatDataset(train_datasets)
+    val_ds = ConcatDataset(val_datasets)
+    print(f"Total Train windows: {len(train_ds):,}  Val windows: {len(val_ds):,}")
 
     train_loader = DataLoader(
         train_ds,
@@ -334,11 +362,16 @@ def main():
     )
 
     optimizer = torch.optim.AdamW(icf.model.parameters(), lr=args.lr, weight_decay=0.01)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, args.epochs))
+    
+    total_steps = len(train_loader) // args.grad_accum * args.epochs
+    scheduler = torch.optim.lr_scheduler.OneCycleLR(
+        optimizer, max_lr=args.lr, total_steps=total_steps, pct_start=0.1, anneal_strategy='cos'
+    )
 
     os.makedirs(args.results_dir, exist_ok=True)
+    first_ticker = args.tickers[0]
     ckpt_path = os.path.join(
-        args.results_dir, f"{args.ticker.replace('-', '_').lower()}_icf_{mode_tag}.pt"
+        args.results_dir, f"{first_ticker.replace('-', '_').lower()}_icf_{mode_tag}.pt"
     )
 
     best_val = float("inf")
@@ -368,7 +401,7 @@ def main():
                 break
 
     results = {
-        "ticker": args.ticker,
+        "tickers": args.tickers,
         "use_nope": args.use_nope,
         "mode": mode_tag,
         "best_val_loss": best_val,

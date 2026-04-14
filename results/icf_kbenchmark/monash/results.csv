@@ -1,0 +1,5 @@
+dataset,metric,model,value
+m1_monthly,mae,timesfm_icf,1982.9724414559862
+m1_monthly,mase,timesfm_icf,1.2941852952844224
+m1_monthly,smape,timesfm_icf,0.08460846667025396
+m1_monthly,time,timesfm_icf,882.8664009571075

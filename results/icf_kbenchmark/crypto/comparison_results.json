@@ -1,0 +1,24 @@
+{
+  "ticker": "BTC-USD",
+  "context_len": 512,
+  "pred_len": 30,
+  "k_examples": 20,
+  "methods": {
+    "zero_shot": {
+      "mse": 54801522.69197627,
+      "mae": 5171.188746279762,
+      "dir_acc": 0.47290640394088673
+    },
+    "lora": {
+      "mse": 49549583.8850587,
+      "mae": 4956.684998139881,
+      "dir_acc": 0.4852216748768473
+    },
+    "icf": {
+      "mse": 65240188.61457409,
+      "mae": 5945.970884486607,
+      "dir_acc": 0.49384236453201974
+    }
+  },
+  "lora_weights": "results/lora_v7/btc_usd_lora.pt"
+}

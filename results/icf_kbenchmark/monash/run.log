@@ -1,0 +1,16 @@
+/opt/anaconda3/lib/python3.12/site-packages/gluonts/time_feature/seasonality.py:47: FutureWarning: 'M' is deprecated and will be removed in a future version, please use 'ME' instead.
+  offset = pd.tseries.frequencies.to_offset(freq)
+Device: cpu
+Loading TimesFM-ICF (from base TimesFM 2.5 checkpoint)...
+Downloaded.
+────────────────────────────────────────────────────────────
+Dataset: m1_monthly
+  horizon=18, freq=M, seasonality=12, ctx=64, K=20, T=82
+  Inference time: 882.87s for 617 series
+   dataset metric       model       value
+m1_monthly    mae timesfm_icf 1982.972441
+m1_monthly   mase timesfm_icf    1.294185
+m1_monthly  smape timesfm_icf    0.084608
+m1_monthly   time timesfm_icf  882.866401
+
+Saved results to results/icf_kbenchmark/monash/results.csv

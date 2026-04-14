@@ -1,0 +1,47 @@
+Device: cpu
+Loading TimesFM-ICF (from base TimesFM 2.5 checkpoint)...
+Downloaded.
+  Downloading https://raw.githubusercontent.com/zhouhaoyi/ETDataset/main/ETT-small/ETTm2.csv → datasets/ETT-small/ETTm2.csv
+
+════════════════════════════════════════════════════════════
+Dataset: ettm2 (datasets/ETT-small/ETTm2.csv)
+
+  pred_len=96, context_len=512, K=20, T=608
+  Number of windows: 840
+  ettm2_h96:   0%|          | 0/27 [00:00<?, ?it/s]                                                   Traceback (most recent call last):
+  File "/Users/chimankarparag/Desktop/timesfm/benchmark/run_icf_ett.py", line 298, in <module>
+    run_ett_icf_benchmark(
+  File "/Users/chimankarparag/Desktop/timesfm/benchmark/run_icf_ett.py", line 242, in run_ett_icf_benchmark
+    point_forecast, _ = model.forecast_icf(
+                        ^^^^^^^^^^^^^^^^^^^
+  File "/Users/chimankarparag/Desktop/timesfm/src/timesfm/timesfm_icf.py", line 529, in forecast_icf
+    point_t, quant_t = self.model.decode_icf(
+                       ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/chimankarparag/Desktop/timesfm/src/timesfm/timesfm_icf.py", line 269, in decode_icf
+    (_, _, normed_outputs, normed_quantile_spread), decode_caches = self._forward_embeddings(
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/chimankarparag/Desktop/timesfm/src/timesfm/timesfm_icf.py", line 182, in _forward_embeddings
+    output_embeddings, new_cache = layer(
+                                   ^^^^^^
+  File "/opt/anaconda3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1736, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1747, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/chimankarparag/Desktop/timesfm/src/timesfm/torch/transformer.py", line 362, in forward
+    attn_output, decode_cache = self.attn(
+                                ^^^^^^^^^^
+  File "/opt/anaconda3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1736, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1747, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/chimankarparag/Desktop/timesfm/src/timesfm/torch/transformer.py", line 296, in forward
+    x = self.attention_fn(
+        ^^^^^^^^^^^^^^^^^^
+  File "/Users/chimankarparag/Desktop/timesfm/src/timesfm/torch/transformer.py", line 146, in _torch_dot_product_attention
+    output = F.scaled_dot_product_attention(query, key, value, attn_mask=mask, scale=1.0)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt
